@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الجمل - مساعد الأوامر الصوتية 🐪</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f6f5;--card:#fff;--tx:#14262b;--mut:#5d7176;--ac:#c8921b;--g:#176b5b;--bd:#d3dedb}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a1d;--card:#16262a;--tx:#e8f1ef;--mut:#8ea6aa;--ac:#e2a93a;--g:#2a9a84;--bd:#2c4247}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,Tahoma,sans-serif;padding:14px}
+.app{max-width:480px;margin:auto;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px}
+h1{font-size:20px;text-align:center;color:var(--ac);margin:0 0 12px}
+#mic{width:100%;font-size:22px;padding:20px;border:0;border-radius:16px;background:var(--ac);color:#1b1300;font-weight:700;cursor:pointer}
+#mic.rec{background:#d9534f;color:#fff}
+.row{display:flex;gap:8px;margin:10px 0}
+input[type=text]{flex:1;font-size:17px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+button.s{padding:0 16px;border:0;border-radius:10px;background:var(--g);color:#fff;font-size:16px;cursor:pointer}
+#st{min-height:24px;color:var(--mut);font-size:15px;line-height:1.7}#heard{font-size:17px;margin:6px 0}
+#go{display:none;text-align:center;margin:10px 0;padding:16px;border-radius:14px;background:var(--g);color:#fff;font-size:20px;font-weight:700;text-decoration:none}
+.warn{background:#5a3a00;color:#ffe3a3;padding:9px;border-radius:8px;font-size:13px;margin-bottom:10px;line-height:1.7}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips span{font-size:13.5px;padding:7px 11px;border:1px solid var(--bd);border-radius:20px;cursor:pointer}
+.tip{font-size:12.5px;color:var(--mut);margin-top:12px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>الجمل 🐪 قول وأنا أفتحلك</h1>
+<div id="warn" class="warn" hidden>⚠️ افتح الصفحة من رابط https (مش من ملف) عشان الميكروفون يشتغل. أو اكتب الأمر واستخدم ميكروفون الكيبورد 🎙.</div>
+<button id="mic">🎙 اضغط وتكلم</button>
+<div class="row"><input type="text" id="q" placeholder="أو اكتب الأمر هنا"><button class="s" id="run">نفّذ</button></div>
+<label style="font-size:14px"><input type="checkbox" id="auto" checked> افتح تلقائي (لو المتصفح منعه دوس الزرار الكبير)</label>
+<div id="heard"></div><div id="st">قول مثلاً: «افتح يوتيوب وابحث عن أم كلثوم»</div>
+<a id="go" href="#" target="_self">افتح</a>
+<div class="chips" id="chips"></div>
+<div class="tip">اللي بيشتغل: فتح يوتيوب والبحث فيه • بحث جوجل • فتح تطبيقات (واتساب، فيسبوك، انستجرام، تيك توك...) • تنزيل تطبيق من بلاي ستور (إنت بتدوس تثبيت) • تشغيل أغنية على يوتيوب • الخرايط • الاتصال برقم • الساعة والتاريخ.<br>
+مش بيقدر (حدود المتصفح): يدوس ويسحب في الشاشة أو يثبت من غير موافقتك.</div>
+</div>
+<script>
+//CORE-START
+function norm(s){
+ return s.toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u064B-\u0652\u0640]/g,'')
+  .replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[؟?،,;!]/g,' ').replace(/\s+/g,' ').trim();
+}
+const APPS={'واتساب':'com.whatsapp','واتس':'com.whatsapp','واتس اب':'com.whatsapp','فيسبوك':'com.facebook.katana','فيس بوك':'com.facebook.katana','فيس':'com.facebook.katana','ماسنجر':'com.facebook.orca','انستجرام':'com.instagram.android','انستا':'com.instagram.android','تيك توك':'com.zhiliaoapp.musically','تيليجرام':'org.telegram.messenger','تليجرام':'org.telegram.messenger','يوتيوب':'com.google.android.youtube','كروم':'com.android.chrome','جيميل':'com.google.android.gm','خرايط':'com.google.android.apps.maps','سبوتيفاي':'com.spotify.music','نتفليكس':'com.netflix.mediaclient','تويتر':'com.twitter.android','اكس':'com.twitter.android','بلاي ستور':'com.android.vending','المتجر':'com.android.vending'};
+const SITES={'جوجل':'google.com','المتصفح':'google.com','النت':'google.com','ويكيبيديا':'ar.wikipedia.org','اخبار':'news.google.com'};
+const enc=encodeURIComponent;
+const appKey=n=>{n=n.replace(/^ال/,'').trim();return APPS[n]?n:(APPS['ال'+n]?'ال'+n:null)};
+const intentUrl=p=>`intent://#Intent;package=${p};S.browser_fallback_url=${enc('https://play.google.com/store/apps/details?id='+p)};end`;
+const G=q=>'https://www.google.com/search?q='+enc(q);
+const YT=q=>'https://www.youtube.com/results?search_query='+enc(q);
+const STORE=q=>'https://play.google.com/store/search?c=apps&q='+enc(q);
+function parse(raw,now=new Date()){
+ let s=norm(raw);if(!s)return{say:'ماسمعتش حاجة، قول تاني'};
+ const yt=/يوتيوب/.test(s);
+ if(/(الساعه كام|كام الساعه|الوقت)/.test(s))return{say:'الساعة دلوقتي '+now.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})};
+ if(/(النهارده|التاريخ|اليوم ايه)/.test(s))return{say:'النهارده '+now.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
+ if(/^(ازيك|اهلا|مرحبا|السلام عليكم|صباح|مساء)/.test(s))return{say:'أهلاً بيك يا باشا! أؤمرني'};
+ if(/(شكرا|تسلم)/.test(s))return{say:'العفو يا باشا، ده واجبي'};
+ let m;
+ if(m=s.match(/^(?:نزلي|نزل|حملي|حمل|ثبتلي|ثبت)\s+(?:تطبيق |برنامج |لعبه )?(.+)$/)){
+  const k=appKey(m[1]);
+  return k?{say:'فتحتلك '+m[1]+' في بلاي ستور، دوس تثبيت',url:'https://play.google.com/store/apps/details?id='+APPS[k],label:'⬇️ افتح '+m[1]+' في بلاي ستور'}
+          :{say:'بدورلك على '+m[1]+' في بلاي ستور، اختار التطبيق ودوس تثبيت',url:STORE(m[1]),label:'⬇️ دوّر في بلاي ستور'}}
+ const base=s.replace(/(في|علي|على|ب)\s*يوتيوب/g,' ').replace(/\s+/g,' ').trim();
+ if(m=base.match(/(?:ابحثلي عن|ابحث لي عن|ابحث عن|ابحث|دورلي على|دورلي عن|دور لي على|دور على|دور عن|دور|سيرش عن|سيرش|جوجل)\s+(.+)$/)){
+  const q=m[1].trim();
+  return yt?{say:'بدورلك على '+q+' في يوتيوب',url:YT(q),label:'▶️ نتايج يوتيوب: '+q}:{say:'بدورلك على '+q+' في جوجل',url:G(q),label:'🔎 نتايج جوجل: '+q}}
+ if(m=s.match(/^(?:شغلي|شغل|سمعني|اسمع)\s+(.+)$/)){
+  const k=appKey(m[1]);
+  if(k)return{say:'تمام، '+m[1],url:intentUrl(APPS[k]),label:'افتح '+m[1]};
+  const q=m[1].replace(/(علي|على)? ?يوتيوب/,'').trim();
+  return{say:'بدورلك على '+q+' في يوتيوب، دوس على الأغنية اللي عايزها',url:YT(q),label:'▶️ شغّل '+q}}
+ if(m=s.match(/^(?:افتحلي|افتح|فتح|روح على|وديني على)\s+(.+)$/)){
+  const t=m[1].trim(),k=appKey(t);
+  if(k==='يوتيوب'||t==='يوتيوب')return{say:'فتحتلك يوتيوب',url:'https://www.youtube.com',label:'▶️ افتح يوتيوب'};
+  if(k)return{say:'تمام، فتحت '+t,url:intentUrl(APPS[k]),label:'افتح '+t};
+  const site=SITES[t.replace(/^ال/,'')]||SITES[t];
+  if(site)return{say:'فتحتلك '+t,url:'https://'+site,label:'🌐 افتح '+t};
+  if(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t))return{say:'فتحتلك موقع '+t,url:'https://'+t,label:'🌐 افتح '+t};
+  return{say:'مش عارف أفتح '+t+' بالاسم، هدورلك عليه في جوجل',url:G(t),label:'🔎 دوّر على '+t}}
+ if(m=s.match(/(?:خرايط|الخرايط|اقرب|وديني|الطريق ل)\s*(.*)$/)){
+  const q=(/^اقرب/.test(m[0])?m[0]:m[1]).trim();
+  return{say:'فتحتلك الخرايط على '+(q||'مكانك'),url:'https://www.google.com/maps/search/?api=1&query='+enc(q||'مكاني'),label:'🗺️ افتح الخرايط'}}
+ if(m=s.match(/^(?:اتصل|كلم|رن)(?: ب| علي| على)?\s*(\+?\d[\d ]{5,})$/)){
+  const n=m[1].replace(/\s/g,'');return{say:'بتصل بـ '+n,url:'tel:'+n,label:'📞 اتصل بـ '+n}}
+ return{say:'مش متأكد فهمت قصدك، هدورلك على كده في جوجل',url:G(raw),label:'🔎 دوّر في جوجل'};
+}
+//CORE-END
+const $=id=>document.getElementById(id);
+const st=$('st'),mic=$('mic'),go=$('go'),q=$('q');
+if(!window.isSecureContext)$('warn').hidden=false;
+function speak(t){
+ if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='ar-EG';
+ const v=speechSynthesis.getVoices().find(x=>/^ar-EG/i.test(x.lang))||speechSynthesis.getVoices().find(x=>/^ar/i.test(x.lang));
+ if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+function run(text){
+ $('heard').textContent='سمعت: '+text;
+ const r=parse(text);st.textContent=r.say;speak(r.say);
+ if(!r.url){go.style.display='none';return}
+ go.href=r.url;go.textContent=r.label||'افتح';go.style.display='block';
+ if($('auto').checked)setTimeout(()=>{location.href=r.url},1300);
+}
+$('run').onclick=()=>{if(q.value.trim())run(q.value)};
+q.addEventListener('keydown',e=>{if(e.key==='Enter')$('run').click()});
+['افتح يوتيوب وابحث عن أم كلثوم','ابحث عن سعر الدولار','نزل تطبيق تيك توك','افتح واتساب','شغل أغنية لعمرو دياب','اقرب صيدلية','الساعة كام'].forEach(t=>{
+ const c=document.createElement('span');c.textContent=t;c.onclick=()=>{q.value=t;run(t)};$('chips').appendChild(c)});
+const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null;
+const ERR={'not-allowed':'الميكروفون مش مسموح. دوس على القفل جنب الرابط وفعّله. (ولازم الرابط https)','no-speech':'ماسمعتش صوت، اتكلم لما الزرار يبقى أحمر.','audio-capture':'مفيش ميكروفون شغال.','network':'التعرف على الكلام محتاج نت.','service-not-allowed':'خدمة الكلام مقفولة على الجهاز.'};
+mic.onclick=()=>{
+ if(!SRC){st.textContent='المتصفح ده مفيهوش تعرف على الكلام. استخدم Chrome أو ميكروفون الكيبورد في خانة الكتابة.';return}
+ if(sr){sr.stop();return}
+ sr=new SRC();sr.lang='ar-EG';sr.interimResults=false;
+ sr.onstart=()=>{mic.className='rec';mic.textContent='⏹ سامعك... اتكلم';st.textContent='اتكلم دلوقتي'};
+ sr.onresult=e=>{const t=e.results[0][0].transcript;q.value=t;run(t)};
+ sr.onerror=e=>{st.textContent=ERR[e.error]||('مشكلة: '+e.error)};
+ sr.onend=()=>{sr=null;mic.className='';mic.textContent='🎙 اضغط وتكلم'};
+ sr.start();
+};
+</script>
+</body>
+</html>
